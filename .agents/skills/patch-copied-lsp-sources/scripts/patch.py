@@ -1860,6 +1860,35 @@ object LspRenameDisabled : LspRenameCustomizer()"""),
             with open(rename_customizer_path, "w", encoding="utf-8") as f:
                 f.write(customizer_content)
 
+    # 21. Make Lsp4jClient.showMessageRequest and Lsp4jClient.notifyProgress open for DartLsp4jClient:
+    # - showMessageRequest: show a modal dialog when a modal progress (e.g. LSP Rename) is open, so server questions
+    #   like "Rename Anyway" / "Cancel" are clickable instead of blocked behind a notification balloon (#657).
+    # - notifyProgress: forward "ANALYZING" $/progress begin/end events to DartAnalysisServerMessages so the
+    #   Dart Analysis tool window displays its live busy indicator in Full LSP mode.
+    if os.path.exists(lsp4j_client_path):
+        with open(lsp4j_client_path, "r", encoding="utf-8") as f:
+            lsp4j_client_content = f.read()
+        lsp4j_client_modified = False
+        old_show_msg_req = "  final override fun showMessageRequest(params: ShowMessageRequestParams): CompletableFuture<MessageActionItem> ="
+        new_show_msg_req = (
+            "  // Dart patch: make showMessageRequest open for DartLsp4jClient (#657 modal rename dialogs)\n"
+            "  override fun showMessageRequest(params: ShowMessageRequestParams): CompletableFuture<MessageActionItem> ="
+        )
+        if old_show_msg_req in lsp4j_client_content:
+            lsp4j_client_content = lsp4j_client_content.replace(old_show_msg_req, new_show_msg_req, 1)
+            lsp4j_client_modified = True
+        old_notify_progress = "  final override fun notifyProgress(params: ProgressParams): Unit ="
+        new_notify_progress = (
+            "  // Dart patch: make notifyProgress open for DartLsp4jClient (Dart Analysis tool window busy indicator)\n"
+            "  override fun notifyProgress(params: ProgressParams): Unit ="
+        )
+        if old_notify_progress in lsp4j_client_content:
+            lsp4j_client_content = lsp4j_client_content.replace(old_notify_progress, new_notify_progress, 1)
+            lsp4j_client_modified = True
+        if lsp4j_client_modified:
+            with open(lsp4j_client_path, "w", encoding="utf-8") as f:
+                f.write(lsp4j_client_content)
+
     print("Patch applied successfully!")
 
 def apply_implementation_navigation_backport(base_dir):

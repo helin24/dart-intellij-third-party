@@ -52,6 +52,8 @@ import com.jetbrains.lang.dart.flutter.FlutterUtil
 import com.jetbrains.lang.dart.ide.runner.DartConsoleFilter
 import com.jetbrains.lang.dart.ide.runner.DartRelativePathsConsoleFilter
 import com.jetbrains.lang.dart.ide.toolingDaemon.DartToolingDaemonService
+import com.jetbrains.lang.dart.lsp.DartFullLspMode
+import com.jetbrains.lang.dart.lsp.DartLspService
 import com.jetbrains.lang.dart.sdk.DartConfigurable
 import com.jetbrains.lang.dart.sdk.DartSdk
 import com.jetbrains.lang.dart.sdk.DartSdkLibUtil
@@ -257,7 +259,11 @@ abstract class DartPubActionBase : AnAction(), DumbAware {
                   VfsUtil.markDirtyAndRefresh(true, true, true, pubspecYamlFile.parent)
 
                   if (DartSdkLibUtil.isDartSdkEnabled(module)) {
-                    DartAnalysisServerService.getInstance(module.project).serverReadyForRequest()
+                    if (DartFullLspMode.isEnabled(module.project)) {
+                      DartLspService.ensureServerStarted(module.project)
+                    } else {
+                      DartAnalysisServerService.getInstance(module.project).serverReadyForRequest()
+                    }
                     // A project just created with the wizard skips the DTD start on open if its SDK isn't visible yet.
                     DartToolingDaemonService.getInstance(module.project).startServiceIfNeeded()
                     DartSettingsAnalyticsService.getInstance(module.project).reportIfNeeded()

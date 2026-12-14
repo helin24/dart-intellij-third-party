@@ -58,7 +58,8 @@ open class Lsp4jClient(private val serverNotificationsHandler: LspServerNotifica
   final override fun showMessage(params: MessageParams): Unit =
     serverNotificationsHandler.showMessage(params)
 
-  final override fun showMessageRequest(params: ShowMessageRequestParams): CompletableFuture<MessageActionItem> =
+  // Dart patch: make showMessageRequest open for DartLsp4jClient (#657 modal rename dialogs)
+  override fun showMessageRequest(params: ShowMessageRequestParams): CompletableFuture<MessageActionItem> =
     serverNotificationsHandler.showMessageRequest(params)
 
   final override fun showDocument(params: ShowDocumentParams): CompletableFuture<ShowDocumentResult> =
@@ -76,7 +77,8 @@ open class Lsp4jClient(private val serverNotificationsHandler: LspServerNotifica
   final override fun createProgress(params: WorkDoneProgressCreateParams): CompletableFuture<Void> =
     serverNotificationsHandler.createProgress(params)
 
-  final override fun notifyProgress(params: ProgressParams): Unit =
+  // Dart patch: make notifyProgress open for DartLsp4jClient (Dart Analysis tool window busy indicator)
+  override fun notifyProgress(params: ProgressParams): Unit =
     serverNotificationsHandler.notifyProgress(params)
 
   final override fun logTrace(params: LogTraceParams): Unit =

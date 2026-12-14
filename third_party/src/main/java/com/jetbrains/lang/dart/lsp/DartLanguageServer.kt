@@ -5,15 +5,23 @@
  */
 package com.jetbrains.lang.dart.lsp
 
+import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.components.serviceIfCreated
+import com.intellij.openapi.module.ModuleManager
 import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.Computable
 import com.intellij.platform.dartlsp.api.Lsp4jServer
 import com.intellij.platform.dartlsp.api.LspServer
 import com.intellij.platform.dartlsp.api.LspServerManager
 import com.intellij.platform.dartlsp.api.LspServerState
+import com.intellij.platform.dartlsp.api.ensureServerStarted
+import com.intellij.platform.dartlsp.api.stopServers
 import com.intellij.util.concurrency.AppExecutorUtil
 import com.jetbrains.lang.dart.analyzer.DartAnalysisServerService
+import com.jetbrains.lang.dart.ide.actions.DartPubActionBase
 import com.jetbrains.lang.dart.sdk.DartSdk
+import com.jetbrains.lang.dart.sdk.DartSdkLibUtil
 import org.eclipse.lsp4j.Location
 import org.eclipse.lsp4j.TextDocumentPositionParams
 import org.eclipse.lsp4j.jsonrpc.services.JsonNotification
@@ -76,6 +84,81 @@ object DartLspService {
         return LspServerManager.getInstance(project)
             .getServersForProvider(DartLspServerSupportProvider::class.java)
             .any { it.state == com.intellij.platform.dartlsp.api.LspServerState.Running }
+    }
+
+    @JvmStatic
+    fun canStartServer(project: Project): Boolean {
+        if (project.isDisposed || project.isDefault) return false
+        if (!DartFullLspMode.isEnabled(project)) return false
+        if (DartPubActionBase.isInProgress) return false
+        return ApplicationManager.getApplication().runReadAction(Computable {
+            if (project.isDisposed) return@Computable false
+            DartSdk.getDartSdk(project) ?: return@Computable false
+            ModuleManager.getInstance(project).modules.any { DartSdkLibUtil.isDartSdkEnabled(it) }
+        })
+    }
+
+    @JvmStatic
+    fun ensureServerStarted(project: Project) {
+        if (!canStartServer(project)) return
+        LspServerManager.getInstance(project)
+            .ensureServerStarted<DartLspServerSupportProvider>(DartLspServerDescriptor(project))
+    }
+
+    @JvmStatic
+    fun stopServer(project: Project) {
+        if (project.isDisposed) return
+        project.serviceIfCreated<LspServerManager>()?.stopServers<DartLspServerSupportProvider>()
+    }
+
+    @JvmStatic
+    fun restartServer(project: Project) {
+        if (project.isDisposed) return
+        val manager = LspServerManager.getInstance(project)
+        manager.stopServers<DartLspServerSupportProvider>()
+        if (canStartServer(project)) {
+            manager.ensureServerStarted<DartLspServerSupportProvider>(DartLspServerDescriptor(project))
+        }
+    }
+
+    /**
+     * Reconciles the native Full LSP server after Dart module roots, excluded folders, or SDK settings change.
+     */
+    @JvmStatic
+    fun onWorkspaceOrSdkChanged(project: Project) {
+        if (project.isDisposed || !DartFullLspMode.isEnabled(project)) return
+        AppExecutorUtil.getAppExecutorService().execute {
+            if (project.isDisposed || !DartFullLspMode.isEnabled(project)) return@execute
+            if (!canStartServer(project)) {
+                stopServer(project)
+                return@execute
+            }
+
+            val existingServers = LspServerManager.getInstance(project)
+                .getServersForProvider(DartLspServerSupportProvider::class.java)
+            if (existingServers.isEmpty()) {
+                ensureServerStarted(project)
+                return@execute
+            }
+
+            val expectedRoots = DartLspServerDescriptor.computeRoots(project).toList()
+            val currentSdk = ApplicationManager.getApplication().runReadAction(Computable<DartSdk?> {
+                if (project.isDisposed) null else DartSdk.getDartSdk(project)
+            })
+            val needsRestart = existingServers.any { server ->
+                val descriptor = server.descriptor as? DartLspServerDescriptor
+                server.state == LspServerState.ShutdownUnexpectedly ||
+                    descriptor == null ||
+                    descriptor.roots.toList() != expectedRoots ||
+                    descriptor.sdkHomePath != currentSdk?.homePath ||
+                    descriptor.sdkVersion != currentSdk?.version
+            }
+            if (needsRestart) {
+                restartServer(project)
+            } else {
+                DartLspConfigurationSync.getInstance(project).pushConfigurationIfChanged()
+            }
+        }
     }
 
     @JvmStatic

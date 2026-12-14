@@ -21,6 +21,7 @@ import com.intellij.util.concurrency.annotations.RequiresWriteLock
 import com.jetbrains.lang.dart.DartBundle
 import com.jetbrains.lang.dart.logging.PluginLogger
 import com.jetbrains.lang.dart.sdk.DartConfigurable
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.launch
 import org.dartlang.analysis.server.protocol.*
 
@@ -101,7 +102,18 @@ internal fun showServerMessageRequest(
   isModalContext: () -> Boolean = { ModalityState.current() != ModalityState.nonModal() },
   answer: (String?) -> Unit,
 ) {
+  val answered = AtomicBoolean(false)
+  fun answerOnce(label: String?) {
+    if (answered.compareAndSet(false, true)) {
+      answer(label)
+    }
+  }
+
   ApplicationManager.getApplication().invokeLater({
+    if (project.isDisposed) {
+      answerOnce(null)
+      return@invokeLater
+    }
     if (isModalContext()) {
       val icon = when (messageType) {
         MessageType.ERROR -> Messages.getErrorIcon()
@@ -110,7 +122,7 @@ internal fun showServerMessageRequest(
       }
       val choice = Messages.showDialog(project, message, DartBundle.message("dart.analysis.server.message.title"),
                                        actionLabels.toTypedArray(), 0, icon)
-      answer(actionLabels.getOrNull(choice))
+      answerOnce(actionLabels.getOrNull(choice))
       return@invokeLater
     }
 
@@ -127,12 +139,13 @@ internal fun showServerMessageRequest(
         for (actionLabel in actionLabels) {
           notification.addAction(object : AnAction(actionLabel) {
             override fun actionPerformed(e: AnActionEvent) {
+              answerOnce(actionLabel)
               notification.expire()
-              answer(actionLabel)
             }
           })
         }
+        notification.whenExpired { answerOnce(null) }
       }
       .notify(project)
-  }, ModalityState.any(), project.disposed)
+  }, ModalityState.any())
 }
