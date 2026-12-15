@@ -130,8 +130,17 @@ class DartFullLspModeTest : DartCodeInsightFixtureTestCase() {
         assertTrue(kinds.contains("source.sortMembers"))
 
         assertNotNull(caps.textDocument?.semanticTokens)
-        assertEquals(mapOf("closingLabels" to emptyMap<String, Any>()), caps.experimental)
-        assertEquals(mapOf("closingLabels" to true), descriptor.createInitializationOptions())
+        assertEquals(
+            mapOf(
+                "closingLabels" to emptyMap<String, Any>(),
+                "supportsWindowShowMessageRequest" to true,
+            ),
+            caps.experimental,
+        )
+        assertEquals(
+            mapOf("closingLabels" to true, "allowOpenUri" to true),
+            descriptor.createInitializationOptions(),
+        )
 
         val custom = descriptor.lspCustomization
         assertTrue(custom.goToDefinitionCustomizer is LspGoToDefinitionSupport)
@@ -238,14 +247,16 @@ class DartFullLspModeTest : DartCodeInsightFixtureTestCase() {
         secondNotification.expire()
         assertNull(expireFuture.get(2, TimeUnit.SECONDS))
 
-        // 3. Empty actions delegates to super<Lsp4jClient>.showMessageRequest.
+        // 3. Empty actions notifies and completes with null without delegating to super (IJPL-265167).
         val emptyParams = ShowMessageRequestParams().apply {
             type = MessageType.Info
             message = "FYI"
             actions = emptyList()
         }
-        assertNull(client.showMessageRequest(emptyParams).get(2, TimeUnit.SECONDS))
-        assertEquals(1, superShowMessageRequestCalls)
+        val emptyFuture = client.showMessageRequest(emptyParams)
+        PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
+        assertNull(emptyFuture.get(2, TimeUnit.SECONDS))
+        assertEquals(0, superShowMessageRequestCalls)
     }
 
     fun testLsp4jClientNotifyProgressAnalyzingPublishesAnalysisMessages() {
