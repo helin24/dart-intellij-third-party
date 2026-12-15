@@ -4127,6 +4127,8 @@ class DartBridgeLspServerTest : DartCodeInsightFixtureTestCase() {
             publishedClosingLabels = params
         }
 
+        override fun openUri(params: DartOpenUriParams) {}
+
         override fun applyEdit(params: ApplyWorkspaceEditParams?): CompletableFuture<ApplyWorkspaceEditResponse> {
             lastApplyWorkspaceEditParams = params
             return CompletableFuture.completedFuture(applyEditResult)

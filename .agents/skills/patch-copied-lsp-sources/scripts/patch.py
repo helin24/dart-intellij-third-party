@@ -1861,8 +1861,8 @@ object LspRenameDisabled : LspRenameCustomizer()"""),
                 f.write(customizer_content)
 
     # 21. Make Lsp4jClient.showMessageRequest and Lsp4jClient.notifyProgress open for DartLsp4jClient:
-    # - showMessageRequest: show a modal dialog when a modal progress (e.g. LSP Rename) is open, so server questions
-    #   like "Rename Anyway" / "Cancel" are clickable instead of blocked behind a notification balloon (#657).
+    # - showMessageRequest (#657; workaround for IJPL-265166, IJPL-265167): show a modal dialog when a modal
+    #   progress (e.g. LSP Rename) is open and always complete the CompletableFuture on notification expiry/empty actions.
     # - notifyProgress: forward "ANALYZING" $/progress begin/end events to DartAnalysisServerMessages so the
     #   Dart Analysis tool window displays its live busy indicator in Full LSP mode.
     if os.path.exists(lsp4j_client_path):
@@ -1871,7 +1871,7 @@ object LspRenameDisabled : LspRenameCustomizer()"""),
         lsp4j_client_modified = False
         old_show_msg_req = "  final override fun showMessageRequest(params: ShowMessageRequestParams): CompletableFuture<MessageActionItem> ="
         new_show_msg_req = (
-            "  // Dart patch: make showMessageRequest open for DartLsp4jClient (#657 modal rename dialogs)\n"
+            "  // Dart patch: make showMessageRequest open for DartLsp4jClient (#657; workaround for IJPL-265166, IJPL-265167)\n"
             "  override fun showMessageRequest(params: ShowMessageRequestParams): CompletableFuture<MessageActionItem> ="
         )
         if old_show_msg_req in lsp4j_client_content:

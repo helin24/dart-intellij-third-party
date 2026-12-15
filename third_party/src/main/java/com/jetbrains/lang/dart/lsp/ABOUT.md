@@ -1,4 +1,4 @@
-<!--* freshness: { reviewed: '2026-12-14' } *-->
+<!--* freshness: { reviewed: '2026-12-15' } *-->
 # lsp
 
 ## Overview
@@ -21,19 +21,21 @@ Supports two transport modes controlled by `DartFullLspMode`:
 - `DartLspServerDescriptor`: `LspServerDescriptor` supporting both `"Dart Analysis Server"`
   (Full LSP over StdIO, scoped to Dart-enabled module content roots) and `"Dart (Bridge)"`
   (loopback socket, `startProcess = false`). Populates `processId` and `rootUri` in
-  `createInitializeParams()`, advertises Dart code action kinds and `closingLabels`, and defines
+  `createInitializeParams()`, advertises Dart code action kinds, `closingLabels`,
+  `experimental.supportsWindowShowMessageRequest`, and `initializationOptions.allowOpenUri`, and defines
   `DartLspCodeActionsSupport` (excludes `source` / `source.*` code actions from `Alt+Enter` intentions),
   `DartLspCompletionSupport`, `DartLspSemanticTokensSupport`, and `DartLsp4jClient` (handles
   `publishDiagnostics`, `dart/textDocument/publishClosingLabels`, modal-safe `window/showMessageRequest`,
-  and `$/progress` `"ANALYZING"` busy notifications).
+  `dart/openUri`, and `$/progress` `"ANALYZING"` busy notifications).
 - `DartLspServerSupportProvider`: provider registered in plugin.xml; starts the native server on
   `fileOpened` and exposes the Language Services status bar widget in Full LSP mode, and remains
   manual/hidden in Bridge mode.
 - `DartLspEditorListener`: `FileEditorManagerListener` that keeps `DartProblemsView` current file
   in sync and triggers `DartSdkUpdateChecker` in Full LSP mode.
 - `DartLanguageServer`: custom protocol extensions (`dart/textDocument/super`, `dart/diagnosticServer`,
-  `dart/connectToDtd`, `dart/reanalyze`), `DartLanguageClient` (`dart/textDocument/publishClosingLabels`),
-  `DiagnosticServerResult`, `ConnectToDtdParams`, and the `DartLspService` lifecycle/request helper object.
+  `dart/connectToDtd`, `dart/reanalyze`), `DartLanguageClient` (`dart/textDocument/publishClosingLabels`,
+  `dart/openUri`), `DartOpenUriParams`, `DiagnosticServerResult`, `ConnectToDtdParams`, and the
+  `DartLspService` lifecycle/request helper object.
 - `DartLspDiagnosticConverter`: converts LSP diagnostics into legacy `AnalysisError`s for the
   Dart Analysis tool window and Project View.
 - `DartLspClosingLabelsService` (with `DartPublishClosingLabelsParams`, `DartLspClosingLabel`):

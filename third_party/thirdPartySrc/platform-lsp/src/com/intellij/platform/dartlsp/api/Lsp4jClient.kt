@@ -58,7 +58,7 @@ open class Lsp4jClient(private val serverNotificationsHandler: LspServerNotifica
   final override fun showMessage(params: MessageParams): Unit =
     serverNotificationsHandler.showMessage(params)
 
-  // Dart patch: make showMessageRequest open for DartLsp4jClient (#657 modal rename dialogs)
+  // Dart patch: make showMessageRequest open for DartLsp4jClient (#657; workaround for IJPL-265166, IJPL-265167)
   override fun showMessageRequest(params: ShowMessageRequestParams): CompletableFuture<MessageActionItem> =
     serverNotificationsHandler.showMessageRequest(params)
 
